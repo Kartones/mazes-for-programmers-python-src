@@ -215,7 +215,7 @@ Pathfinding speed benchmark (seconds, sorted by average desc):
 
 ## Testing
 
-Note: Runs also linter tests, to conform with both `ty` and `flake8`.
+Note: Runs also linter tests, to conform with both `ty` and `ruff`.
 
 ```bash
 make test

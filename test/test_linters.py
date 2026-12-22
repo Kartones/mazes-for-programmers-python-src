@@ -5,12 +5,12 @@ import sys
 SOURCE_FOLDER = "."
 
 
-def test_flake8_compliance() -> None:
-    flake8_binary = subprocess.check_output("which flake8",
-                                            shell=True,
-                                            stderr=sys.stderr).decode("ascii").replace("\n", "")
+def test_ruff_compliance() -> None:
+    ruff_binary = subprocess.check_output("which ruff",
+                                          shell=True,
+                                          stderr=sys.stderr).decode("ascii").replace("\n", "")
 
-    result = subprocess.call("{} {}".format(flake8_binary, SOURCE_FOLDER),
+    result = subprocess.call("{} check --no-cache {}".format(ruff_binary, SOURCE_FOLDER),
                              shell=True,
                              stdout=sys.stdout,
                              stderr=sys.stderr)

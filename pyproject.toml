@@ -10,9 +10,21 @@ dependencies = [
 [dependency-groups]
 dev = [
     "pytest>=9.2.0",
-    "flake8>=7.5.0",
+    "ruff>=0.17.8",
     "ty>=1.5.0",
 ]
 
 [tool.uv]
 package = false
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # pyflakes
+    "ANN", # flake8-annotations
+]
+ignore = ["ANN401"]  # exporters receive open-ended **kwargs: Any
