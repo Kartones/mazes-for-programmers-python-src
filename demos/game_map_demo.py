@@ -5,8 +5,7 @@ from typing import cast
 from base.colored_grid import ColoredGrid
 from exporters.png_exporter import PNGExporter
 from exporters.wolf3d_exporter import Wolf3DExporter
-import pathfinders.dijkstra as Dijkstra
-import pathfinders.longest_path as LongestPath
+from pathfinders.solution import store_solution
 
 from demos.demo_utils import ALGORITHM_NAMES, get_algorithm, get_exporter
 
@@ -14,12 +13,6 @@ from demos.demo_utils import ALGORITHM_NAMES, get_algorithm, get_exporter
 DEFAULT_EXPORTER = "Wolf3DExporter"
 AVAILABLE_EXPORTERS = ["Wolf3DExporter"]
 AVAILABLE_ALGORITHMS = ALGORITHM_NAMES
-
-
-def store_solution(grid: ColoredGrid) -> ColoredGrid:
-    start, end = LongestPath.calculate(grid)
-    Dijkstra.calculate_distances(grid, start, end)
-    return grid
 
 
 if __name__ == "__main__":

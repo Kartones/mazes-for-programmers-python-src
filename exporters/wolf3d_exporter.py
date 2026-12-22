@@ -6,8 +6,8 @@ from base.cell import Cell
 from base.grid import Grid
 from base.colored_grid import ColoredGrid
 from exporters.base_exporter import Exporter
-import pathfinders.dijkstra as Dijkstra
 import pathfinders.longest_path as LongestPath
+from pathfinders.solution import store_solution
 
 
 class Wolf3DExporter(Exporter):
@@ -67,7 +67,7 @@ class Wolf3DExporter(Exporter):
         if grid.columns > self.MAP_MAX_COLUMNS:
             raise ValueError("Wolfenstein3D NMap only allows maps with {} columns maximum".format(self.MAP_MAX_COLUMNS))
 
-        grid = self._store_solution(grid)
+        grid = store_solution(grid)
 
         # first row is easy as it's all wall
         walls = self.WALL_FILL + self.WALL_FILL * grid.columns * 2 + self.WALL_FILL
@@ -124,12 +124,6 @@ class Wolf3DExporter(Exporter):
         for cell in grid.each_cell():
             new_grid.set_cell_at(cell.row, cell.column, cell)
         return new_grid
-
-    @staticmethod
-    def _store_solution(grid: ColoredGrid) -> ColoredGrid:
-        start, end = LongestPath.calculate(grid)
-        Dijkstra.calculate_distances(grid, start, end)
-        return grid
 
     @staticmethod
     def _write_data(filename: str, walls: List[int], objects: List[int]) -> None:
