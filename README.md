@@ -125,7 +125,7 @@ cp /tmp/mazes-for-programmers-quake/maze.bsp <path to Quake>/id1/maps/
 
 ## Setup
 
-You just need to have installed `make`, `docker` and `docker-compose`.
+You just need to have installed `make`, `docker` and `docker-compose`. Dependencies are managed with [uv](https://docs.astral.sh/uv/) inside the containers (`pyproject.toml` and `uv.lock`). Run `make outdated-deps` to list the dependencies that have a newer version.
 
 ## Execute
 
@@ -215,7 +215,7 @@ Pathfinding speed benchmark (seconds, sorted by average desc):
 
 ## Testing
 
-Note: Runs also linter tests, to conform with both `mypy` and `flake8`.
+Note: Runs also linter tests, to conform with both `ty` and `flake8`.
 
 ```bash
 make test
@@ -224,7 +224,6 @@ make test
 ## Roadmap & TODOs
 
 - Of course finish the book and implement all main code and algorithms
-- Check in depth mypy doc to see why all the issues with Union, probably I'm doing something wrong and doesn't detects properly hierarchies and the like.
 - Check to improve Wolf3DExporter drawing of tiles so I can have bigger maps (each cell now uses 2x2 map tiles)
 - Implement more pathfinders? e.g. recursive backtracking as a maze solving algorithm
 
