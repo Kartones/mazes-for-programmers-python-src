@@ -82,6 +82,42 @@ Sample small map playthrough (start at blue, end at red, enemy on deadend at whi
 ![Wolfenstein3D playthrough](doc/wolf3d_sample.gif)
 
 
+#### Quake Exporter
+
+- `QuakeExporter`: outputs to a MAP file, the text map format of the first [Quake](https://en.wikipedia.org/wiki/Quake_(video_game)). A compile step converts the MAP file into a BSP file, which is the format that the game loads. The player starts in front of a closed door, at one end of the longest path of the maze. A slipgate at the other end of the path ends the level. Random monsters stand along the maze, and one map serves all the skill levels of the game: a higher skill adds more monsters, and more dangerous ones. Some passages have a door that opens when the player comes near. The maze also contains weapons, each one with a box of its ammo, and health packs. Torches or wall lamps light the maze. Also outputs a PNG file with the maze solution. **To be used with** `quake_map_demo.py` **demo runner**.
+
+The demo runner has two optional parameters:
+
+- `--theme`: `medieval`, `metal` or `base`. If you do not give a theme, the exporter picks one of the three at random for the map. The theme sets the textures of the walls, the floors, the ceiling and the doors, and the type of the lights. The walls and the floors use a random mix of some textures of the theme.
+- `--seed`: a number. The same seed with the same size, algorithm and theme gives the same MAP file again. Without a seed, each run gives a different maze. With `make`, pass it as `seed=--seed=42`.
+
+The maximum maze size is 50 rows and 50 columns, because of the coordinate limits of the game. A bigger maze also has more monsters, doors, weapons and health packs.
+
+You must own the original Quake to build a playable map. The repository contains no game data and no compile tools. The Quake textures, the MAP files and the BSP files stay in `/tmp/mazes-for-programmers-quake`, outside of the repository. To use a different folder, set the `QUAKE_WORK_DIR` environment variable. The compile tools are [ericw-tools](https://github.com/ericwa/ericw-tools). They live in a separate Docker image, and `make` builds that image only when you run a Quake command.
+
+1. Extract the textures from your copy of the game. Give the path to the Quake folder (the folder that contains `id1`), not the path to `id1`. You do this step one time only, unless the system deletes the `/tmp` folder.
+```bash
+make quake-textures quake_path=<path to Quake>
+```
+2. Generate the MAP file. The `name` parameter is the file name without the extension, and its default value is `maze`.
+```bash
+make demo-quake-map rows=10 cols=10 algorithm=RecursiveBacktracker name=maze
+
+# example with the optional param
+make demo-quake-map rows=20 cols=20 algorithm=Wilson name=maze theme=--theme=metal
+```
+3. Compile the MAP file into a BSP file.
+```bash
+make quake-compile name=maze
+```
+4. Copy the BSP file into the `id1/maps` folder of the game. If the `maps` folder does not exist, create it.
+```bash
+mkdir -p <path to Quake>/id1/maps
+cp /tmp/mazes-for-programmers-quake/maze.bsp <path to Quake>/id1/maps/
+```
+5. Start the game, open the console and type `map maze`. As an alternative, start the game with the parameters `+map maze`. To change the skill level, type `skill 0` (easy), `skill 1` (normal), `skill 2` (hard) or `skill 3` (nightmare) in the console before `map maze`. Hard and nightmare have the same monsters.
+
+
 ## Implemented pathfinding algorithms
 
 - `Dijkstra`: Uses cell distances to calculate maze solution. The actual "core" logic lives at `Distances` base class.
@@ -110,6 +146,7 @@ Available make commands that run algorithms:
 - `demo-terminal`
 - `demo-image`
 - `demo-game-map`
+- `demo-quake-map`
 - `run-stats`
 
 
@@ -126,6 +163,7 @@ python3 demos/<filename>
 Available demo runners:
 - `terminal_demo.py`
 - `game_map_demo.py`
+- `quake_map_demo.py`
 - `image_demo.py`
 - `stats_demo.py`
 
