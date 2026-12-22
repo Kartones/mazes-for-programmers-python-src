@@ -24,6 +24,7 @@ def test_mypy_compliance() -> None:
 
     result = subprocess.call("{} --ignore-missing-imports --disallow-untyped-defs --check-untyped-defs"
                              " --warn-redundant-casts --warn-return-any --warn-unused-ignores --strict-optional"
+                             " --namespace-packages --explicit-package-bases"
                              " {}".format(mypy_binary, SOURCE_FOLDER),
                              shell=True,
                              stdout=sys.stdout,
