@@ -6,7 +6,7 @@ from typing import NamedTuple
 Point = tuple[int, int, int]
 Face = tuple[Point, Point, Point]
 
-FACE_FORMAT = "( {} {} {} ) ( {} {} {} ) ( {} {} {} ) {} {} {} 0 1 {}"
+FACE_FORMAT = "( {} {} {} ) ( {} {} {} ) ( {} {} {} ) {} {} {} 0 {} {}"
 SCALE_FORMAT = ".6g"
 BLOCK_START = "{"
 BLOCK_END = "}"
@@ -33,6 +33,7 @@ class Brush(NamedTuple):
     texture: str
     x_offset: int = 0
     y_offset: int = 0
+    x_scale: float = 1
     y_scale: float = 1
 
 
@@ -56,9 +57,11 @@ def box_faces(box: Box) -> tuple[Face, ...]:
 
 
 def serialize_brush(brush: Brush) -> str:
-    y_scale = format(brush.y_scale, SCALE_FORMAT)
+    alignment = (
+        brush.x_offset, brush.y_offset, format(brush.x_scale, SCALE_FORMAT), format(brush.y_scale, SCALE_FORMAT)
+    )
     face_lines = [
-        FACE_FORMAT.format(*first, *second, *third, brush.texture, brush.x_offset, brush.y_offset, y_scale)
+        FACE_FORMAT.format(*first, *second, *third, brush.texture, *alignment)
         for first, second, third in box_faces(brush.box)
     ]
 

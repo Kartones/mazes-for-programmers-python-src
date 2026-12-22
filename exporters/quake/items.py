@@ -39,9 +39,17 @@ def free_cells(grid: Grid, start: Key, end: Key, taken: Collection[Key]) -> list
     return [key for key in reachable if key not in (start, end) and key not in taken]
 
 
-def place_weapons(candidates: Sequence[Key], grid_size: int, rng: Random) -> tuple[WeaponSpot, ...]:
+def place_weapons(
+    candidates: Sequence[Key], grid_size: int, rng: Random, guaranteed: Key | None = None
+) -> tuple[WeaponSpot, ...]:
+    """
+    The guaranteed cell, when it is a candidate, gets the first weapon. It counts as one of the weapons of the map
+    """
     kinds = rng.sample(list(WEAPON_AMMO), len(WEAPON_AMMO))
-    cells = rng.sample(candidates, _items_count(candidates, grid_size, WEAPON_DENSITY))
+    count = _items_count(candidates, grid_size, WEAPON_DENSITY)
+    first_cells = [key for key in candidates if key == guaranteed][:count]
+    other_cells = [key for key in candidates if key != guaranteed]
+    cells = first_cells + rng.sample(other_cells, count - len(first_cells))
 
     return tuple(
         WeaponSpot(row, column, kinds[index % len(kinds)], WEAPON_AMMO[kinds[index % len(kinds)]])

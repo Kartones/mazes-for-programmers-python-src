@@ -49,6 +49,10 @@ class QuakeExporter(Exporter):
         return self._counts.health
 
     @property
+    def arrows_count(self) -> int:
+        return self._counts.arrows
+
+    @property
     def theme_name(self) -> str | None:
         return self._theme_name
 

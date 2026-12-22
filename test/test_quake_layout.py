@@ -178,6 +178,18 @@ def test_panel_texture_offset_uses_the_horizontal_axis_of_the_wall(wall: Directi
     assert panel_texture_offset(box, wall, texture_width=128) == expected
 
 
+@pytest.mark.parametrize("wall, box, x_scale, expected", [
+    (Direction.EAST, Box(60, 48, 56, 64, 112, 120), 2, 8),
+    (Direction.EAST, Box(60, 48, 56, 64, 112, 120), -2, 24),
+    (Direction.SOUTH, Box(-170, -144, 56, -106, -140, 120), 2, 21),
+    (Direction.SOUTH, Box(-170, -144, 56, -106, -140, 120), -2, 11),
+])
+def test_panel_texture_offset_of_a_scaled_or_mirrored_picture_fills_the_panel(
+    wall: Direction, box: Box, x_scale: float, expected: int
+) -> None:
+    assert panel_texture_offset(box, wall, texture_width=32, x_scale=x_scale) == expected
+
+
 @pytest.mark.parametrize("z_top, y_scale, texture_height, expected", [
     (152, 152 / 192, 192, 0),
     (128, 1, 128, 0),

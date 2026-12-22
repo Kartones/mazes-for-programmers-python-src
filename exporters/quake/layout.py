@@ -145,10 +145,16 @@ class MazeLayout:
         return _wall_box(_segment_span(x), _wall_span(y - HALF_CELL))
 
 
-def panel_texture_offset(box: Box, wall: Direction, texture_width: int) -> int:
-    horizontal_minimum = box.y1 if wall in X_AXIS_WALLS else box.x1
+def panel_texture_offset(box: Box, wall: Direction, texture_width: int, x_scale: float = 1) -> int:
+    """
+    X offset that makes the picture fill the panel from one side to the other. A negative scale mirrors the picture
+    """
+    horizontal_minimum, horizontal_maximum = (box.y1, box.y2) if wall in X_AXIS_WALLS else (box.x1, box.x2)
 
-    return (-horizontal_minimum) % texture_width
+    if x_scale < 0:
+        return round(horizontal_maximum / -x_scale) % texture_width
+
+    return round(-horizontal_minimum / x_scale) % texture_width
 
 
 def panel_texture_y_offset(z_top: int, y_scale: float, texture_height: int) -> int:

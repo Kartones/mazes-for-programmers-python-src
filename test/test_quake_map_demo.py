@@ -46,7 +46,7 @@ def test_demo_writes_the_map_and_the_solution_image(tmp_path: Path, capsys: pyte
     output = capsys.readouterr().out
 
     assert "Monsters per skill: easy 5, normal 8, hard/nightmare 16" in output
-    assert "Generated maze map has 3 doors, 5 weapons and 2 health packs" in output
+    assert "Generated maze map has 3 doors, 5 weapons, 2 health packs and 4 arrows" in output
     assert THEME_LINE.findall(output) == ["metal"]
     assert filename.with_suffix(".png").read_bytes().startswith(PNG_SIGNATURE)
 

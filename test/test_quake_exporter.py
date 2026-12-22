@@ -6,10 +6,12 @@ from typing import cast
 
 import pytest
 
+from algorithms.base_algorithm import Algorithm
 from algorithms.recursive_backtracker import RecursiveBacktracker
 from base.cell import Cell
 from base.colored_grid import ColoredGrid
 from base.grid import Grid
+from demos.demo_utils import ALGORITHMS
 from exporters.quake.brushes import Box
 from exporters.quake.directions import Direction, linked_directions, neighbour_at
 from exporters.quake.layout import MazeLayout
@@ -58,7 +60,7 @@ PRIMARY_TEXTURES = {
     "base": ("tech01_1", "sfloor4_1"),
 }
 BRUSH_CLASSNAMES = {
-    "medieval": {"worldspawn", "func_wall", "trigger_changelevel", "func_door"},
+    "medieval": {"worldspawn", "func_wall", "trigger_changelevel", "func_door", "func_detail_illusionary"},
     "base": {"worldspawn", "func_wall", "trigger_changelevel", "func_door", "func_detail_illusionary"},
 }
 SPANS_3 = [(-256, -80), (-80, 80), (80, 256)]
@@ -390,15 +392,15 @@ def test_base_theme_lights_have_a_lamp_panel_on_their_wall(tmp_path: Path, seed:
     entities = export(build_grid(2, 2, CORRIDOR_LINKS), tmp_path, theme="base", seed=seed)
 
     lights = entities_of(entities, "light")
-    lamp_entity, = entities_of(entities, "func_detail_illusionary")
-    lamps = list(lamp_entity.brushes)
+    decor_entity, = entities_of(entities, "func_detail_illusionary")
+    lamps = brushes_with(decor_entity, {"tlight05"})
 
     assert entities_of(entities, TORCH) == []
     assert len(lights) == 2
     assert all(light.properties["light"] == "300" for light in lights)
     assert {lamp.box for lamp in lamps} == {CORRIDOR_LAMPS[light.origin] for light in lights}
     assert len(lamps) == 2
-    assert lamp_entity.properties == {"classname": "func_detail_illusionary"}
+    assert decor_entity.properties == {"classname": "func_detail_illusionary"}
     assert all(lamp.textures == {"tlight05"} and lamp.y_offsets == {32} for lamp in lamps)
     assert brushes_with(entities[0], {"tlight05"}) == []
 
@@ -618,7 +620,7 @@ def test_small_maze_lowers_the_item_counts_when_the_cells_run_out(tmp_path: Path
     exporter.render(grid, filename=str(tmp_path / "maze"), seed=SEED)
 
     assert LongestPath.calculate(grid) == ((0, 2), (0, 0))
-    assert (exporter.monsters_count, exporter.weapons_count, exporter.health_count) == (0, 0, 1)
+    assert (exporter.monsters_count, exporter.weapons_count, exporter.health_count) == (0, 1, 0)
 
 
 @pytest.mark.parametrize("seed", range(12))
@@ -658,18 +660,17 @@ def test_random_maze_doors_stand_between_linked_cells_and_light_both_of_them(
 
 @pytest.mark.parametrize("theme", ["medieval", "base"])
 @pytest.mark.parametrize("seed", SEEDS)
-def test_random_maze_has_no_cell_without_a_light_within_two_steps(
+def test_random_maze_has_no_cell_without_a_light_in_it_or_in_a_linked_neighbour(
     tmp_path: Path, random_maze: ColoredGrid, theme: str, seed: int
 ) -> None:
     entities = export(random_maze, tmp_path, theme=theme, seed=seed)
     lit = lit_cells_of(entities, random_maze)
 
     assert len(set(lit)) == len(lit)
-    assert len(lit) < random_maze.size // 2
+    assert len(lit) < random_maze.size * 2 // 3
 
     for cell in random_maze.each_cell():
-        distances = cell.distances
-        neighbourhood = {(near.row, near.column) for near in distances.cells if cast(int, distances[near]) <= 2}
+        neighbourhood = {(cell.row, cell.column)} | {(linked.row, linked.column) for linked in cell.links}
         assert neighbourhood & set(lit)
 
 
@@ -753,7 +754,226 @@ def test_weapons_and_health_keep_their_cells_when_they_compete_with_monsters(tmp
     grid = build_serpentine_grid(2, 3)
 
     monster_counts = {
-        len(entities_with_prefix(export(grid, tmp_path, seed=seed), MONSTER_PREFIX)) for seed in range(12)
+        len(entities_with_prefix(export(grid, tmp_path, seed=seed), MONSTER_PREFIX)) for seed in range(40)
     }
 
-    assert monster_counts == {0, 1, 2}
+    assert monster_counts == {1, 2}
+
+
+ARROW_TEXTURES = {"medieval": "arrow_m", "metal": "rune_a", "base": "rune_a"}
+EXIT_SIGN_TEXTURE = "z_exit"
+FIXTURE_CLASSNAMES = (TORCH, "light")
+POSITIVE_U = {Direction.EAST, Direction.NORTH}
+
+
+def decor_brushes(entities: list[ParsedEntity], texture: str) -> list[ParsedBrush]:
+    decor_entity, = entities_of(entities, "func_detail_illusionary")
+
+    return brushes_with(decor_entity, {texture})
+
+
+def wall_of(point: tuple[int, int, int], grid: Grid) -> tuple[Key, Direction | None]:
+    """
+    Cell of a point, and the wall of that cell that the point is next to (None for a point near the cell center)
+    """
+    key = cell_at(point, grid)
+    center_x, center_y = MazeLayout(grid.rows, grid.columns).cell_center(*key)
+    dx, dy = point[0] - center_x, point[1] - center_y
+
+    if max(abs(dx), abs(dy)) < INTERIOR_HALF_SIZE // 2:
+        return key, None
+    if abs(dx) > abs(dy):
+        return key, Direction.EAST if dx > 0 else Direction.WEST
+
+    return key, Direction.NORTH if dy > 0 else Direction.SOUTH
+
+
+def panel_wall(brush: ParsedBrush, grid: Grid) -> tuple[Key, Direction]:
+    box = brush.box
+    key, wall = wall_of(((box.x1 + box.x2) // 2, (box.y1 + box.y2) // 2, box.z1), grid)
+    assert wall is not None
+
+    return key, wall
+
+
+def fixture_walls(entities: list[ParsedEntity], grid: Grid) -> set[tuple[Key, Direction | None]]:
+    fixtures = [entity for entity in entities if entity.classname in FIXTURE_CLASSNAMES]
+
+    return {wall_of(fixture.origin, grid) for fixture in fixtures}
+
+
+def steps_to(grid: Grid, end: Key) -> dict[Key, int]:
+    distances = cast(Cell, grid[end]).distances
+
+    return {(cell.row, cell.column): cast(int, distances[cell]) for cell in distances.cells}
+
+
+def arrow_direction(brush: ParsedBrush, wall: Direction) -> Direction:
+    """
+    The arrow of the picture points to +u with a positive x scale. u is x on north and south walls, y on the others
+    """
+    x_scale, = brush.x_scales
+    along_x = wall in (Direction.NORTH, Direction.SOUTH)
+
+    if x_scale > 0:
+        return Direction.EAST if along_x else Direction.NORTH
+
+    return Direction.WEST if along_x else Direction.SOUTH
+
+
+def assert_picture_fills_the_panel(brush: ParsedBrush, wall: Direction, z_bottom: int) -> None:
+    box = brush.box
+    u_min, u_max = (box.x1, box.x2) if wall in (Direction.NORTH, Direction.SOUTH) else (box.y1, box.y2)
+    x_scale, = brush.x_scales
+    expected_x_offset = -u_min % 32 if x_scale > 0 else u_max % 32
+
+    assert u_max - u_min == 32
+    assert (box.z1, box.z2) == (z_bottom, z_bottom + 32)
+    assert min(box.x2 - box.x1, box.y2 - box.y1) == 4
+    assert abs(x_scale) == 1
+    assert brush.y_scales == {1}
+    assert brush.x_offsets == {expected_x_offset}
+    assert brush.y_offsets == {box.z2 % 32}
+
+
+@pytest.mark.parametrize("theme", ["medieval", "metal", "base"])
+@pytest.mark.parametrize("seed", SEEDS)
+def test_random_maze_arrows_point_along_the_way_to_the_exit(
+    tmp_path: Path, random_maze: ColoredGrid, theme: str, seed: int
+) -> None:
+    start, end = LongestPath.calculate(random_maze)
+    steps = steps_to(random_maze, end)
+    exporter = QuakeExporter()
+
+    exporter.render(random_maze, filename=str(tmp_path / "maze"), theme=theme, seed=seed)
+    entities = parse_map((tmp_path / "maze.map").read_text(encoding="ascii"))
+    arrows = decor_brushes(entities, ARROW_TEXTURES[theme])
+    walls = [panel_wall(arrow, random_maze) for arrow in arrows]
+    start_door_wall = (start, Direction((int(link_angle(random_maze, start)) + 180) % 360))
+
+    assert len(arrows) == 8
+    assert exporter.arrows_count == 8
+    assert len({key for key, _ in walls}) == 8
+    assert not set(walls) & fixture_walls(entities, random_maze)
+    assert start_door_wall not in walls
+    assert end not in {key for key, _ in walls}
+
+    for arrow, (key, wall) in zip(arrows, walls):
+        cell = cast(Cell, random_maze[key])
+        pointing = arrow_direction(arrow, wall)
+        next_cell = neighbour_at(cell, pointing)
+
+        assert next_cell is not None and cell.linked_to(next_cell)
+        assert steps[(next_cell.row, next_cell.column)] == steps[key] - 1
+        assert not cell.linked_to(neighbour_at(cell, wall))
+        assert_picture_fills_the_panel(arrow, wall, z_bottom=72)
+
+
+def test_arrows_of_a_known_maze_use_every_wall_and_direction_that_the_maze_allows(tmp_path: Path) -> None:
+    grid = build_spiral_grid()
+    seen = set()
+
+    for seed in range(150):
+        arrow, = decor_brushes(export(grid, tmp_path, seed=seed), "arrow_m")
+        _, wall = panel_wall(arrow, grid)
+        seen.add((arrow_direction(arrow, wall), wall))
+
+    assert seen == {
+        (Direction.WEST, Direction.NORTH),
+        (Direction.WEST, Direction.SOUTH),
+        (Direction.SOUTH, Direction.WEST),
+        (Direction.EAST, Direction.NORTH),
+        (Direction.EAST, Direction.SOUTH),
+        (Direction.NORTH, Direction.EAST),
+        (Direction.NORTH, Direction.WEST),
+    }
+
+
+@pytest.mark.parametrize("theme", ["medieval", "base"])
+@pytest.mark.parametrize("seed", range(20))
+def test_exit_cell_has_readable_exit_signs_on_its_side_walls_without_fixture(
+    tmp_path: Path, theme: str, seed: int
+) -> None:
+    grid = build_spiral_grid()
+
+    entities = export(grid, tmp_path, theme=theme, seed=seed)
+    signs = {panel_wall(sign, grid)[1]: sign for sign in decor_brushes(entities, EXIT_SIGN_TEXTURE)}
+    exit_fixture_walls = {wall for key, wall in fixture_walls(entities, grid) if key == (0, 0)}
+
+    assert set(signs) == {Direction.NORTH, Direction.SOUTH} - exit_fixture_walls
+    assert all(panel_wall(sign, grid)[0] == (0, 0) for sign in signs.values())
+
+    for wall, sign in signs.items():
+        assert sign.x_scales == {1 if wall == Direction.NORTH else -1}
+        assert_picture_fills_the_panel(sign, wall, z_bottom=88)
+
+
+def test_exit_signs_of_a_known_maze_have_the_expected_boxes(tmp_path: Path) -> None:
+    boxes = {
+        sign.box
+        for seed in range(20)
+        for sign in decor_brushes(export(build_spiral_grid(), tmp_path, seed=seed), EXIT_SIGN_TEXTURE)
+    }
+
+    assert boxes == {Box(-176, 220, 88, -144, 224, 120), Box(-176, 96, 88, -144, 100, 120)}
+
+
+AMMO_OF_WEAPON = {
+    "weapon_supershotgun": "item_shells",
+    "weapon_nailgun": "item_spikes",
+    "weapon_supernailgun": "item_spikes",
+    "weapon_grenadelauncher": "item_rockets",
+    "weapon_rocketlauncher": "item_rockets",
+    "weapon_lightning": "item_cells",
+}
+
+
+@pytest.mark.parametrize("algorithm", ALGORITHMS)
+@pytest.mark.parametrize("seed", range(5))
+def test_cell_in_front_of_the_player_start_always_has_one_weapon_with_its_ammo(
+    tmp_path: Path, algorithm: type[Algorithm], seed: int
+) -> None:
+    state = random.getstate()
+    random.seed(MAZE_SEED + seed)
+    grid = ColoredGrid(9, 9)
+    algorithm().on(grid)
+    random.setstate(state)
+    start, _ = LongestPath.calculate(grid)
+    front_cell, = cast(Cell, grid[start]).links
+    front = (front_cell.row, front_cell.column)
+    exporter = QuakeExporter()
+
+    exporter.render(grid, filename=str(tmp_path / "maze"), seed=seed)
+    entities = parse_map((tmp_path / "maze.map").read_text(encoding="ascii"))
+    occupants = [
+        entity for entity in entities
+        if entity.classname.startswith(("weapon_", "item_", MONSTER_PREFIX)) and cell_at(entity.origin, grid) == front
+    ]
+    weapon, = [entity for entity in occupants if entity.classname.startswith(WEAPON_PREFIX)]
+
+    expected_classnames = sorted([weapon.classname, AMMO_OF_WEAPON[weapon.classname]])
+
+    assert sorted(entity.classname for entity in occupants) == expected_classnames
+    assert offset_from_cell_center(weapon, grid) == (-32, 0, 24)
+    assert exporter.weapons_count == 8
+    assert len(entities_with_prefix(entities, WEAPON_PREFIX)) == 8
+
+
+def test_weapon_in_front_of_the_player_start_is_the_first_of_the_weapon_entities(tmp_path: Path) -> None:
+    grid = build_spiral_grid()
+
+    for seed in SEEDS:
+        weapons = entities_with_prefix(export(grid, tmp_path, seed=seed), WEAPON_PREFIX)
+
+        assert [cell_at(weapon.origin, grid) for weapon in weapons] == [(1, 0)]
+
+
+def test_maze_whose_start_is_next_to_the_exit_gets_no_weapon_in_front_of_the_player(tmp_path: Path) -> None:
+    grid = build_grid(2, 2, [((0, 0), (0, 1))])
+    exporter = QuakeExporter()
+
+    exporter.render(grid, filename=str(tmp_path / "maze"), seed=SEED)
+
+    assert LongestPath.calculate(grid) == ((0, 1), (0, 0))
+    assert exporter.weapons_count == 0
+

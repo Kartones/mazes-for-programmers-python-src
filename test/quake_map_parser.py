@@ -16,7 +16,7 @@ FACES_PER_BRUSH = 6
 INTEGER = r"(-?\d+)"
 POINT = r"\( {0} {0} {0} \)".format(INTEGER)
 DECIMAL = r"(-?\d+(?:\.\d+)?)"
-FACE_PATTERN = re.compile(r"^{0} {0} {0} (\S+) {1} {1} {1} {1} {2}$".format(POINT, INTEGER, DECIMAL))
+FACE_PATTERN = re.compile(r"^{0} {0} {0} (\S+) {1} {1} {1} {2} {2}$".format(POINT, INTEGER, DECIMAL))
 PROPERTY_PATTERN = re.compile(r'^"([^"]+)" "([^"]*)"$')
 
 
@@ -25,6 +25,7 @@ class ParsedFace(NamedTuple):
     texture: str
     x_offset: int
     y_offset: int
+    x_scale: float
     y_scale: float
 
 
@@ -42,6 +43,10 @@ class ParsedBrush(NamedTuple):
     @property
     def y_offsets(self) -> set[int]:
         return {face.y_offset for face in self.faces}
+
+    @property
+    def x_scales(self) -> set[float]:
+        return {face.x_scale for face in self.faces}
 
     @property
     def y_scales(self) -> set[float]:
@@ -123,7 +128,12 @@ def _parse_face(line: str) -> ParsedFace:
     )
 
     return ParsedFace(
-        (first, second, third), match.group(10), int(match.group(11)), int(match.group(12)), float(match.group(15))
+        points=(first, second, third),
+        texture=match.group(10),
+        x_offset=int(match.group(11)),
+        y_offset=int(match.group(12)),
+        x_scale=float(match.group(14)),
+        y_scale=float(match.group(15)),
     )
 
 

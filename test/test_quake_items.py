@@ -56,6 +56,28 @@ def test_weapon_kinds_do_not_repeat_until_all_kinds_are_used(seed: int) -> None:
     assert kinds == (kinds[:6] * 7)[:40]
 
 
+@pytest.mark.parametrize("grid_size, expected_count", [(9, 1), (400, 40)])
+def test_guaranteed_cell_gets_the_first_weapon_and_counts_as_one_of_the_weapons(
+    grid_size: int, expected_count: int
+) -> None:
+    for seed in range(10):
+        weapons = place_weapons(CANDIDATES, grid_size, Random(seed), guaranteed=(5, 5))
+        cells = [(spot.row, spot.column) for spot in weapons]
+
+        assert cells[0] == (5, 5)
+        assert len(weapons) == expected_count
+        assert len(set(cells)) == expected_count
+        assert len({spot.weapon for spot in weapons[:6]}) == min(6, expected_count)
+
+
+def test_guaranteed_cell_gets_no_weapon_when_no_cell_is_free() -> None:
+    assert place_weapons([], 400, Random(SEED), guaranteed=None) == ()
+    only_cell = place_weapons([(5, 5)], 400, Random(SEED), guaranteed=(5, 5))
+
+    assert place_weapons([], 400, Random(SEED), guaranteed=(5, 5)) == ()
+    assert [(spot.row, spot.column) for spot in only_cell] == [(5, 5)]
+
+
 def test_weapon_kinds_order_depends_on_the_seed() -> None:
     orders = {tuple(spot.weapon for spot in place_weapons(CANDIDATES, 400, Random(seed))) for seed in range(10)}
 

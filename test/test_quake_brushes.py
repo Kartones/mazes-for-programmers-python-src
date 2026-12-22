@@ -39,6 +39,16 @@ def test_brush_y_offset_and_y_scale_apply_to_every_face() -> None:
     assert all(line.endswith(" door03_2 64 32 0 1 0.791667") for line in face_lines)
 
 
+def test_brush_negative_x_scale_is_written_to_every_face() -> None:
+    brush = Brush(
+        box=Box(0, 0, 56, 64, 4, 120), texture="arrow_m", x_offset=16, y_offset=28, x_scale=-2, y_scale=2
+    )
+
+    face_lines = serialize_brush(brush).splitlines()[1:-1]
+
+    assert all(line.endswith(" arrow_m 16 28 0 -2 2") for line in face_lines)
+
+
 @pytest.mark.parametrize("coordinates", [
     (0, 0, 0, 0, 8, 8),
     (0, 0, 0, 8, 0, 8),

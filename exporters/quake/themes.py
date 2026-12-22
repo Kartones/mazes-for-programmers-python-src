@@ -22,6 +22,7 @@ class Theme(NamedTuple):
     door_width: int
     door_height: int
     door_sounds: int
+    arrow: str
     light_fixture: LightFixture
 
 
@@ -31,7 +32,7 @@ THEMES: dict[str, Theme] = {
         walls=("city4_7", "city4_8", "city4_6", "city4_2", "city4_1", "wbrick1_5"),
         floors=("afloor1_4", "afloor1_8", "afloor1_3"),
         ceiling="ceiling5",
-        door="door03_2", door_width=128, door_height=192, door_sounds=3,
+        door="door03_2", door_width=128, door_height=192, door_sounds=3, arrow="arrow_m",
         light_fixture=LightFixture.TORCH,
     ),
     "metal": Theme(
@@ -39,7 +40,7 @@ THEMES: dict[str, Theme] = {
         walls=("metal1_2", "metal1_1", "metal1_3", "metal1_7", "metal1_4", "metal2_2"),
         floors=("mmetal1_2", "mmetal1_1"),
         ceiling="metal4_4",
-        door="adoor02_2", door_width=128, door_height=192, door_sounds=4,
+        door="adoor02_2", door_width=128, door_height=192, door_sounds=4, arrow="rune_a",
         light_fixture=LightFixture.TORCH,
     ),
     "base": Theme(
@@ -47,7 +48,7 @@ THEMES: dict[str, Theme] = {
         walls=("tech01_1", "tech01_5", "tech01_6", "tech01_3", "tech01_7"),
         floors=("sfloor4_1", "sfloor4_2", "sfloor4_6"),
         ceiling="ecop1_4",
-        door="edoor01_1", door_width=128, door_height=128, door_sounds=2,
+        door="edoor01_1", door_width=128, door_height=128, door_sounds=2, arrow="rune_a",
         light_fixture=LightFixture.LAMP_PANEL,
     ),
 }

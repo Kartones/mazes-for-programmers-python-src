@@ -52,8 +52,8 @@ def main(arguments: Sequence[str] | None = None) -> None:
 
     print("Theme: {}".format(exporter.theme_name))
     print("Monsters per skill: easy {}, normal {}, hard/nightmare {}".format(*exporter.monsters_per_skill))
-    print("Generated maze map has {} doors, {} weapons and {} health packs".format(
-        exporter.doors_count, exporter.weapons_count, exporter.health_count))
+    print("Generated maze map has {} doors, {} weapons, {} health packs and {} arrows".format(
+        exporter.doors_count, exporter.weapons_count, exporter.health_count, exporter.arrows_count))
 
     grid = store_solution(grid)
     PNGExporter().render(grid, coloring=True, filename=filename)

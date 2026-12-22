@@ -1,10 +1,11 @@
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from random import Random
 
+from exporters.quake.arrows import ArrowSign
 from exporters.quake.brushes import Box, Brush, Entity
 from exporters.quake.directions import Direction
 from exporters.quake.doors import Door
-from exporters.quake.entities import door, illusionary_detail, light, wall_torch
+from exporters.quake.entities import door, light, wall_torch
 from exporters.quake.layout import (
     FLOOR_Z, MazeLayout, panel_texture_offset, panel_texture_y_offset, WALL_HEIGHT, WALL_THICKNESS
 )
@@ -34,6 +35,24 @@ LAMP_WIDTH = 32
 LAMP_HEIGHT = 64
 LAMP_THICKNESS = 4
 LAMP_BOTTOM_Z = FLOOR_Z + 32
+
+# Signs are square pictures. The arrow of the arrow pictures points to the right
+SIGN_TEXTURE_SIZE = 32
+SIGN_SCALE = 1
+SIGN_SIZE = SIGN_TEXTURE_SIZE * SIGN_SCALE
+SIGN_THICKNESS = 4
+ARROW_CENTER_Z = FLOOR_Z + 88
+EXIT_SIGN_CENTER_Z = FLOOR_Z + 104
+ARROW_BOTTOM_Z = ARROW_CENTER_Z - SIGN_SIZE // 2
+EXIT_SIGN_BOTTOM_Z = EXIT_SIGN_CENTER_Z - SIGN_SIZE // 2
+EXIT_SIGN_TEXTURE = "z_exit"
+
+# With a positive x scale, the right side of a picture is at the east end of a north or south wall,
+# and at the north end of an east or west wall
+RIGHT_SIDE_DIRECTIONS = frozenset({Direction.EAST, Direction.NORTH})
+
+# With a positive x scale, the player reads a text correctly on these walls. It is mirrored on the other walls
+READABLE_WALLS = frozenset({Direction.NORTH, Direction.WEST})
 
 
 def start_door_brushes(
@@ -102,18 +121,41 @@ def light_entities(layout: MazeLayout, spots: Iterable[LightSpot], fixture: Ligh
     return tuple(_light_entity(layout, spot, fixture) for spot in spots)
 
 
-def lamp_entities(layout: MazeLayout, spots: Iterable[LightSpot], fixture: LightFixture) -> tuple[Entity, ...]:
+def lamp_brushes(layout: MazeLayout, spots: Iterable[LightSpot], fixture: LightFixture) -> tuple[Brush, ...]:
     """
-    One entity with the lamp panels of all the wall lights, for the themes that have lamp panels
+    Lamp panels of all the wall lights, for the themes that have lamp panels
     """
     if fixture != LightFixture.LAMP_PANEL:
         return ()
 
-    brushes = [_lamp_brush(layout, spot.row, spot.column, spot.wall) for spot in spots if spot.wall is not None]
-    if not brushes:
-        return ()
+    return tuple(_lamp_brush(layout, spot.row, spot.column, spot.wall) for spot in spots if spot.wall is not None)
 
-    return (illusionary_detail(brushes),)
+
+def arrow_brushes(layout: MazeLayout, signs: Iterable[ArrowSign], theme: Theme) -> tuple[Brush, ...]:
+    return tuple(
+        _sign_brush(
+            layout, sign.row, sign.column, sign.wall, theme.arrow, ARROW_BOTTOM_Z,
+            mirrored=sign.pointing not in RIGHT_SIDE_DIRECTIONS,
+        )
+        for sign in signs
+    )
+
+
+def exit_sign_brushes(
+    layout: MazeLayout, row: int, column: int, link: Direction, fixture_walls: Collection[Direction]
+) -> tuple[Brush, ...]:
+    """
+    One sign on each side wall of the exit cell (a dead end), but not on a wall with a light fixture
+    """
+    taken = {link, link.opposite, *fixture_walls}
+
+    return tuple(
+        _sign_brush(
+            layout, row, column, wall, EXIT_SIGN_TEXTURE, EXIT_SIGN_BOTTOM_Z, mirrored=wall not in READABLE_WALLS
+        )
+        for wall in Direction
+        if wall not in taken
+    )
 
 
 def _door_top(theme: Theme) -> int:
@@ -163,4 +205,22 @@ def _lamp_brush(layout: MazeLayout, row: int, column: int, wall: Direction) -> B
         LAMP_TEXTURE,
         x_offset=panel_texture_offset(box, wall, LAMP_WIDTH),
         y_offset=panel_texture_y_offset(box.z2, FULL_SCALE, LAMP_HEIGHT),
+    )
+
+
+def _sign_brush(
+    layout: MazeLayout, row: int, column: int, wall: Direction, texture: str, bottom: int, mirrored: bool
+) -> Brush:
+    box = layout.wall_panel_box(
+        row, column, wall, width=SIGN_SIZE, height=SIGN_SIZE, thickness=SIGN_THICKNESS, bottom=bottom
+    )
+    x_scale = -SIGN_SCALE if mirrored else SIGN_SCALE
+
+    return Brush(
+        box,
+        texture,
+        x_offset=panel_texture_offset(box, wall, SIGN_TEXTURE_SIZE, x_scale),
+        y_offset=panel_texture_y_offset(box.z2, SIGN_SCALE, SIGN_TEXTURE_SIZE),
+        x_scale=x_scale,
+        y_scale=SIGN_SCALE,
     )
