@@ -17,15 +17,12 @@ def test_flake8_compliance() -> None:
     assert result == 0
 
 
-def test_mypy_compliance() -> None:
-    mypy_binary = subprocess.check_output("which mypy",
-                                          shell=True,
-                                          stderr=sys.stderr).decode("ascii").replace("\n", "")
+def test_ty_compliance() -> None:
+    ty_binary = subprocess.check_output("which ty",
+                                        shell=True,
+                                        stderr=sys.stderr).decode("ascii").replace("\n", "")
 
-    result = subprocess.call("{} --ignore-missing-imports --disallow-untyped-defs --check-untyped-defs"
-                             " --warn-redundant-casts --warn-return-any --warn-unused-ignores --strict-optional"
-                             " --namespace-packages --explicit-package-bases"
-                             " {}".format(mypy_binary, SOURCE_FOLDER),
+    result = subprocess.call("{} check {}".format(ty_binary, SOURCE_FOLDER),
                              shell=True,
                              stdout=sys.stdout,
                              stderr=sys.stderr)
