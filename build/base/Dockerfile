@@ -20,8 +20,17 @@ RUN chown -R $uid:$gid /usr/local
 RUN apt-get update -y \
   && rm -rf /var/lib/apt/lists/*
 
+RUN pip install --upgrade pip==26.3.1
+RUN pip install uv
+
+RUN mkdir -p /code && chown -R $uid:$gid /code
+RUN mkdir -p /opt/venv && chown -R $uid:$gid /opt/venv
+
+COPY --chown=$uid:$gid pyproject.toml uv.lock /code/
+
 USER $uid
 
-RUN pip install --upgrade pip==26.2.2
-COPY requirements.txt /code/requirements.txt
-RUN pip install -r /code/requirements.txt
+ENV UV_PROJECT_ENVIRONMENT=/opt/venv
+
+WORKDIR /code
+RUN uv sync --frozen --no-dev --no-install-project

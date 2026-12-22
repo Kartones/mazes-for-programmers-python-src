@@ -1,4 +1,4 @@
-.PHONY: default deps base build stop shell test demo-terminal demo-image run-stats \
+.PHONY: default deps base build stop shell test outdated-deps demo-terminal demo-image run-stats \
 	quake-work-dir build-quake quake-textures demo-quake-map quake-compile
 
 export SERVICE_NAME := mazes-for-programmers
@@ -15,6 +15,8 @@ COMPOSE := $(shell command -v docker) compose
 
 COMPOSE_ENV := $(COMPOSE) -f build/$(BUILD_ENV)/docker-compose.yml
 COMPOSE_CMD := $(COMPOSE_ENV) run --rm $(SERVICE_NAME)
+
+UV_RUN := uv run --no-sync --group dev
 
 export GID := $(shell id -g)
 export UID := $(shell id -u)
@@ -58,19 +60,22 @@ shell: build
 
 test: build
 	set -o pipefail; \
-	$(COMPOSE_CMD) pytest
+	$(COMPOSE_CMD) $(UV_RUN) pytest
+
+outdated-deps: build
+	$(COMPOSE_CMD) sh -c 'uv pip list --outdated --python "$$UV_PROJECT_ENVIRONMENT"'
 
 demo-terminal: build
-	$(COMPOSE_CMD) python3 demos/terminal_demo.py $(rows) $(cols) $(algorithm) $(exporter) $(rotations) $(pathfinding)
+	$(COMPOSE_CMD) $(UV_RUN) python3 demos/terminal_demo.py $(rows) $(cols) $(algorithm) $(exporter) $(rotations) $(pathfinding)
 
 demo-image: build
-	$(COMPOSE_CMD) python3 demos/image_demo.py $(rows) $(cols) $(algorithm) $(exporter) $(rotations) $(pathfinding) $(coloring)
+	$(COMPOSE_CMD) $(UV_RUN) python3 demos/image_demo.py $(rows) $(cols) $(algorithm) $(exporter) $(rotations) $(pathfinding) $(coloring)
 
 demo-game-map: build
-	$(COMPOSE_CMD) python3 demos/game_map_demo.py $(rows) $(cols) $(algorithm)
+	$(COMPOSE_CMD) $(UV_RUN) python3 demos/game_map_demo.py $(rows) $(cols) $(algorithm)
 
 run-stats: build
-	$(COMPOSE_CMD) python3 demos/stats_demo.py $(rows) $(cols) --tries=$(tries) --pathfinding=true
+	$(COMPOSE_CMD) $(UV_RUN) python3 demos/stats_demo.py $(rows) $(cols) --tries=$(tries) --pathfinding=true
 
 quake-work-dir:
 	@mkdir -p $(QUAKE_WORK_DIR)
@@ -88,7 +93,7 @@ endif
 
 demo-quake-map: build quake-work-dir
 	$(COMPOSE_ENV) run --rm -v "$(QUAKE_WORK_DIR)":$(QUAKE_CONTAINER_WORK_DIR) $(SERVICE_NAME) \
-		python3 demos/quake_map_demo.py $(rows) $(cols) $(algorithm) \
+		$(UV_RUN) python3 demos/quake_map_demo.py $(rows) $(cols) $(algorithm) \
 		--filename=$(QUAKE_CONTAINER_WORK_DIR)/$(name) $(theme) $(seed)
 
 quake-compile: build-quake
