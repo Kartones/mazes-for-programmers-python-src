@@ -1,4 +1,5 @@
-.PHONY: default deps base build stop shell test demo-terminal demo-image run-stats
+.PHONY: default deps base build stop shell test demo-terminal demo-image run-stats \
+	quake-work-dir build-quake quake-textures demo-quake-map quake-compile
 
 export SERVICE_NAME := mazes-for-programmers
 
@@ -17,6 +18,19 @@ COMPOSE_CMD := $(COMPOSE_ENV) run --rm $(SERVICE_NAME)
 
 export GID := $(shell id -g)
 export UID := $(shell id -u)
+
+QUAKE_SERVICE_NAME := $(SERVICE_NAME)-quake
+QUAKE_CONTAINER_WORK_DIR := /work
+QUAKE_CONTAINER_GAME_DIR := /quake
+QUAKE_WAD_FILE := quake.wad
+
+# Quake textures, maps and compiled maps live here, outside of the repository
+export QUAKE_WORK_DIR ?= /tmp/$(QUAKE_SERVICE_NAME)
+
+QUAKE_COMPOSE_ENV := $(COMPOSE) -f build/quake/docker-compose.yml
+QUAKE_COMPOSE_RUN := $(QUAKE_COMPOSE_ENV) run --rm
+
+name ?= maze
 
 deps:
 ifndef DOCKER
@@ -57,3 +71,26 @@ demo-game-map: build
 
 run-stats: build
 	$(COMPOSE_CMD) python3 demos/stats_demo.py $(rows) $(cols) --tries=$(tries) --pathfinding=true
+
+quake-work-dir:
+	@mkdir -p $(QUAKE_WORK_DIR)
+
+build-quake: deps quake-work-dir
+	$(QUAKE_COMPOSE_ENV) build
+
+quake-textures: build-quake
+ifndef quake_path
+	@echo "Usage: make quake-textures quake_path=<path to the Quake game folder (the one that contains id1)>"
+	@exit 1
+endif
+	$(QUAKE_COMPOSE_RUN) -v "$(abspath $(patsubst ~%,$(HOME)%,$(quake_path)))":$(QUAKE_CONTAINER_GAME_DIR):ro $(QUAKE_SERVICE_NAME) \
+		python3 tools/quake/texture_extractor.py $(QUAKE_CONTAINER_GAME_DIR) $(QUAKE_CONTAINER_WORK_DIR)/$(QUAKE_WAD_FILE)
+
+demo-quake-map: build quake-work-dir
+	$(COMPOSE_ENV) run --rm -v "$(QUAKE_WORK_DIR)":$(QUAKE_CONTAINER_WORK_DIR) $(SERVICE_NAME) \
+		python3 demos/quake_map_demo.py $(rows) $(cols) $(algorithm) \
+		--filename=$(QUAKE_CONTAINER_WORK_DIR)/$(name) $(theme) $(seed)
+
+quake-compile: build-quake
+	$(QUAKE_COMPOSE_RUN) $(QUAKE_SERVICE_NAME) \
+		build/quake/compile_map.sh $(QUAKE_CONTAINER_WORK_DIR)/$(name).map $(QUAKE_CONTAINER_WORK_DIR)

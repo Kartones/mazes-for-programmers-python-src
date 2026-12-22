@@ -1,0 +1,16 @@
+services:
+  mazes-for-programmers-quake:
+    build:
+      args:
+        uid: ${UID}
+        gid: ${GID}
+      context: ../..
+      dockerfile: build/quake/Dockerfile
+    image: mazes-for-programmers:quake
+    platform: linux/amd64
+    volumes:
+      - ../..:/code
+      - ${QUAKE_WORK_DIR}:/work
+    environment:
+      - PYTHONPATH=/code
+    command: "/bin/true"
