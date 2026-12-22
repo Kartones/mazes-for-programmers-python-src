@@ -1,16 +1,18 @@
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from random import Random
 from typing import NamedTuple
 
 from base.cell import Cell
 from base.grid import Grid
-from exporters.quake.directions import Direction, linked_directions
+from exporters.quake.directions import Direction, linked_directions, neighbour_at
 
 
 Key = tuple[int, int]
 
-# A cell needs no light of its own when a lit cell is at this number of links, or fewer
-LIGHT_REACH = 2
+# A lit cell gives light to the cells at this number of links, or fewer.
+# Light does not go around a corner: the longer reach is only for links that all go in the same direction
+LIGHT_REACH_AROUND_CORNER = 1
+LIGHT_REACH_STRAIGHT = 2
 
 
 class LightSpot(NamedTuple):
@@ -19,20 +21,23 @@ class LightSpot(NamedTuple):
     wall: Direction | None
 
 
-def lit_cells(grid: Grid, start: Key, forced: Iterable[Key], reach: int = LIGHT_REACH) -> tuple[Key, ...]:
+def lit_cells(grid: Grid, start: Key, forced: Iterable[Key]) -> tuple[Key, ...]:
     """
-    Forced cells, plus every cell that has no lit cell within the reach when a breadth-first walk from the start
-    comes to it
+    Forced cells, plus every cell that no lit cell covers when a breadth-first walk from the start comes to it
     """
     lit = dict.fromkeys(forced)
 
     for cell in _breadth_first_cells(_cell_at(grid, start)):
-        if any(key in lit for key in _keys_within(cell, reach)):
+        if is_covered(cell, lit):
             continue
 
         lit[_key_of(cell)] = None
 
     return tuple(lit)
+
+
+def is_covered(cell: Cell, lit: Collection[Key]) -> bool:
+    return any(key in lit for key in _keys_within(cell, LIGHT_REACH_AROUND_CORNER) | _keys_in_straight_lines(cell))
 
 
 def place_lights(
@@ -61,6 +66,25 @@ def _keys_within(cell: Cell, steps: int) -> set[Key]:
     for _ in range(steps):
         frontier = [linked for near in frontier for linked in near.links if _key_of(linked) not in keys]
         keys.update(_key_of(linked) for linked in frontier)
+
+    return keys
+
+
+def _keys_in_straight_lines(cell: Cell) -> set[Key]:
+    return {key for direction in Direction for key in _keys_in_straight_line(cell, direction)}
+
+
+def _keys_in_straight_line(cell: Cell, direction: Direction) -> list[Key]:
+    keys = []
+    current = cell
+
+    for _ in range(LIGHT_REACH_STRAIGHT):
+        linked = neighbour_at(current, direction)
+        if linked is None or not current.linked_to(linked):
+            break
+
+        keys.append(_key_of(linked))
+        current = linked
 
     return keys
 
