@@ -11,6 +11,7 @@ from algorithms.wilson import Wilson
 from exporters.base_exporter import Exporter
 from exporters.ascii_exporter import ASCIIExporter
 from exporters.png_exporter import PNGExporter
+from exporters.quake_exporter import QuakeExporter
 from exporters.unicode_exporter import UnicodeExporter
 from exporters.wolf3d_exporter import Wolf3DExporter
 
@@ -18,7 +19,7 @@ from exporters.wolf3d_exporter import Wolf3DExporter
 ALGORITHMS: List[Type[Algorithm]] = [AldousBroder, BinaryTree, HuntAndKill, RecursiveBacktracker, Sidewinder, Wilson]
 ALGORITHM_NAMES: List[str] = [x.__name__ for x in ALGORITHMS]
 # TODO: Add PixelExporter
-EXPORTERS: List[Type[Exporter]] = [Wolf3DExporter, PNGExporter, UnicodeExporter, ASCIIExporter]
+EXPORTERS: List[Type[Exporter]] = [Wolf3DExporter, QuakeExporter, PNGExporter, UnicodeExporter, ASCIIExporter]
 EXPORTER_NAMES: List[str] = [x.__name__ for x in EXPORTERS]
 
 

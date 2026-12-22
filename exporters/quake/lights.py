@@ -1,0 +1,92 @@
+from collections.abc import Iterable, Mapping
+from random import Random
+from typing import NamedTuple
+
+from base.cell import Cell
+from base.grid import Grid
+from exporters.quake.directions import Direction, linked_directions
+
+
+Key = tuple[int, int]
+
+# A cell needs no light of its own when a lit cell is at this number of links, or fewer
+LIGHT_REACH = 2
+
+
+class LightSpot(NamedTuple):
+    row: int
+    column: int
+    wall: Direction | None
+
+
+def lit_cells(grid: Grid, start: Key, forced: Iterable[Key], reach: int = LIGHT_REACH) -> tuple[Key, ...]:
+    """
+    Forced cells, plus every cell that has no lit cell within the reach when a breadth-first walk from the start
+    comes to it
+    """
+    lit = dict.fromkeys(forced)
+
+    for cell in _breadth_first_cells(_cell_at(grid, start)):
+        if any(key in lit for key in _keys_within(cell, reach)):
+            continue
+
+        lit[_key_of(cell)] = None
+
+    return tuple(lit)
+
+
+def place_lights(
+    grid: Grid, start: Key, forced: Iterable[Key], taken_walls: Mapping[Key, Direction], rng: Random
+) -> tuple[LightSpot, ...]:
+    return tuple(
+        LightSpot(*key, _pick_wall(_cell_at(grid, key), taken_walls.get(key), rng))
+        for key in lit_cells(grid, start, forced)
+    )
+
+
+def _pick_wall(cell: Cell, taken_wall: Direction | None, rng: Random) -> Direction | None:
+    used_walls = {*linked_directions(cell), taken_wall}
+    free_walls = [direction for direction in Direction if direction not in used_walls]
+
+    if not free_walls:
+        return None
+
+    return rng.choice(free_walls)
+
+
+def _keys_within(cell: Cell, steps: int) -> set[Key]:
+    keys = {_key_of(cell)}
+    frontier = [cell]
+
+    for _ in range(steps):
+        frontier = [linked for near in frontier for linked in near.links if _key_of(linked) not in keys]
+        keys.update(_key_of(linked) for linked in frontier)
+
+    return keys
+
+
+def _breadth_first_cells(start: Cell) -> list[Cell]:
+    visited = {_key_of(start)}
+    ordered = [start]
+
+    for cell in ordered:
+        for neighbour in cell.links:
+            if _key_of(neighbour) in visited:
+                continue
+
+            visited.add(_key_of(neighbour))
+            ordered.append(neighbour)
+
+    return ordered
+
+
+def _cell_at(grid: Grid, key: Key) -> Cell:
+    cell = grid[key]
+    if cell is None:
+        raise ValueError("Cell not found at row {} column {}".format(*key))
+
+    return cell
+
+
+def _key_of(cell: Cell) -> Key:
+    return cell.row, cell.column
