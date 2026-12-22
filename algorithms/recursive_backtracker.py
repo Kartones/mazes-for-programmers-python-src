@@ -17,14 +17,11 @@ class RecursiveBacktracker(Algorithm):
         self.starting_cell = starting_cell
 
     def on(self, grid: Grid) -> None:
-        if self.starting_cell is None:
-            self.starting_cell = grid.random_cell()
-        if not is_cell(self.starting_cell) or self.starting_cell not in grid:
-            ValueError("Starting point of the algorithm must be a valid cell in the grid")
+        starting_cell = self._starting_cell_for(grid)
 
         # We'll use the list as a stack to do very easily any backtracking
         walked_path = []
-        walked_path.append(self.starting_cell)
+        walked_path.append(starting_cell)
 
         while walked_path:
             current_cell = walked_path[-1]
@@ -36,3 +33,13 @@ class RecursiveBacktracker(Algorithm):
                 neighbor = choice(unvisited_neighbors)
                 current_cell += neighbor
                 walked_path.append(neighbor)
+
+    def _starting_cell_for(self, grid: Grid) -> Cell:
+        starting_cell = self.starting_cell
+        if starting_cell is None:
+            return grid.random_cell()
+
+        if not is_cell(starting_cell) or grid[starting_cell.row, starting_cell.column] is not starting_cell:
+            raise ValueError("Starting point of the algorithm must be a valid cell in the grid")
+
+        return starting_cell
