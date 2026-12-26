@@ -5,7 +5,7 @@ services:
         uid: ${UID}
         gid: ${GID}
       context: ../..
-      dockerfile: build/quake/Dockerfile
+      dockerfile: docker/quake/Dockerfile
     image: mazes-for-programmers:quake
     platform: linux/amd64
     volumes:

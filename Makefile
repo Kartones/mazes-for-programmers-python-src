@@ -13,7 +13,7 @@ SHELL := $(shell which bash)
 DOCKER := $(shell command -v docker)
 COMPOSE := $(shell command -v docker) compose
 
-COMPOSE_ENV := $(COMPOSE) -f build/$(BUILD_ENV)/docker-compose.yml
+COMPOSE_ENV := $(COMPOSE) -f docker/$(BUILD_ENV)/docker-compose.yml
 COMPOSE_CMD := $(COMPOSE_ENV) run --rm $(SERVICE_NAME)
 
 UV_RUN := uv run --no-sync --group dev
@@ -29,7 +29,7 @@ QUAKE_WAD_FILE := quake.wad
 # Quake textures, maps and compiled maps live here, outside of the repository
 export QUAKE_WORK_DIR ?= /tmp/$(QUAKE_SERVICE_NAME)
 
-QUAKE_COMPOSE_ENV := $(COMPOSE) -f build/quake/docker-compose.yml
+QUAKE_COMPOSE_ENV := $(COMPOSE) -f docker/quake/docker-compose.yml
 QUAKE_COMPOSE_RUN := $(QUAKE_COMPOSE_ENV) run --rm
 
 name ?= maze
@@ -46,7 +46,7 @@ endif
 	@touch $(HISTORY_FILE)
 
 base: deps
-	$(COMPOSE) -f build/base/docker-compose.yml build
+	$(COMPOSE) -f docker/base/docker-compose.yml build
 
 build: base
 	$(COMPOSE_ENV) build
@@ -98,4 +98,4 @@ demo-quake-map: build quake-work-dir
 
 quake-compile: build-quake
 	$(QUAKE_COMPOSE_RUN) $(QUAKE_SERVICE_NAME) \
-		build/quake/compile_map.sh $(QUAKE_CONTAINER_WORK_DIR)/$(name).map $(QUAKE_CONTAINER_WORK_DIR)
+		docker/quake/compile_map.sh $(QUAKE_CONTAINER_WORK_DIR)/$(name).map $(QUAKE_CONTAINER_WORK_DIR)
